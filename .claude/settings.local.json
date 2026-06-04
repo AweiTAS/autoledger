@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(scripts/start-server.sh *)",
+      "Bash(node *)",
+      "Bash(bash *)",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)",
+      "Bash(npm install *)",
+      "Bash(git commit -m 'feat: initialize Next.js project *)",
+      "Bash(npm view *)",
+      "Bash(git commit *)",
+      "Bash(npm run *)",
+      "Bash(mkdir -p ../backup)",
+      "Bash(cp -r src package.json prisma .env.example .gitignore CLAUDE.md LICENSE README.md ../backup/)",
+      "Read(//d/Vibe/autoledger/**)",
+      "Bash(rm -rf .git)",
+      "Bash(git init *)",
+      "Bash(git remote *)",
+      "Bash(cp -r ../backup/* .)",
+      "Bash(rm -rf ../backup)",
+      "Bash(git reset *)",
+      "Bash(git rm *)"
+    ]
+  }
+}
