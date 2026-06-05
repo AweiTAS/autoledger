@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useSession } from "next-auth/react";
 
 interface User {
   id: string;
@@ -37,6 +38,7 @@ export function PermissionModal({
   const [users, setUsers] = useState<User[]>([]);
   const [permissions, setPermissions] = useState<Record<string, { canView: boolean; canEdit: boolean }>>({});
   const [loading, setLoading] = useState(false);
+  const { data: session } = useSession();
 
   useEffect(() => {
     if (isOpen) {
@@ -119,7 +121,7 @@ export function PermissionModal({
           <p>Loading...</p>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem", marginBottom: "1.5rem" }}>
-            {users.map((user) => (
+            {users.filter((user) => user.id !== session?.user?.id).map((user) => (
               <div key={user.id} style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                 <span style={{ flex: 1 }}>{user.name}</span>
                 <label style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
