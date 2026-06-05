@@ -14,16 +14,19 @@ export async function GET(req: Request) {
 
   if (!tableId) return NextResponse.json({ error: "tableId required" }, { status: 400 });
 
-  const permissions = await prisma.cellPermission.findMany({
-    where: { tableId },
-    include: { user: { select: { id: true, name: true, email: true } } },
-  });
+  const [permissions, users, rows] = await Promise.all([
+    prisma.cellPermission.findMany({
+      where: { tableId },
+      include: { user: { select: { id: true, name: true, email: true } } },
+    }),
+    prisma.user.findMany({ select: { id: true, name: true, email: true } }),
+    prisma.tableRow.findMany({
+      where: { tableId },
+      include: { user: { select: { id: true, name: true } } },
+    }),
+  ]);
 
-  const users = await prisma.user.findMany({
-    select: { id: true, name: true, email: true },
-  });
-
-  return NextResponse.json({ permissions, users });
+  return NextResponse.json({ permissions, users, rows });
 }
 
 export async function POST(req: Request) {
