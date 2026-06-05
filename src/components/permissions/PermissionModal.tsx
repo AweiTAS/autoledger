@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useSession } from "next-auth/react";
 
 interface User {
   id: string;
@@ -24,6 +23,7 @@ interface PermissionModalProps {
   tableId: string;
   rowIndex: number;
   colIndex: number;
+  excludeUserId?: string;
   onSave?: () => void;
 }
 
@@ -33,12 +33,12 @@ export function PermissionModal({
   tableId,
   rowIndex,
   colIndex,
+  excludeUserId,
   onSave,
 }: PermissionModalProps) {
   const [users, setUsers] = useState<User[]>([]);
   const [permissions, setPermissions] = useState<Record<string, { canView: boolean; canEdit: boolean }>>({});
   const [loading, setLoading] = useState(false);
-  const { data: session } = useSession();
 
   useEffect(() => {
     if (isOpen) {
@@ -53,7 +53,6 @@ export function PermissionModal({
       const data = await res.json();
       setUsers(data.users);
 
-      // Build permissions map for current cell
       const permMap: Record<string, { canView: boolean; canEdit: boolean }> = {};
       data.permissions
         .filter((p: Permission) => p.rowIndex === rowIndex && p.colIndex === colIndex)
@@ -66,20 +65,22 @@ export function PermissionModal({
   };
 
   const handleSave = async () => {
-    for (const [userId, perm] of Object.entries(permissions)) {
-      await fetch("/api/permissions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          tableId,
-          rowIndex,
-          colIndex,
-          userId,
-          canView: perm.canView,
-          canEdit: perm.canEdit,
-        }),
-      });
-    }
+    await Promise.all(
+      Object.entries(permissions).map(([userId, perm]) =>
+        fetch("/api/permissions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            tableId,
+            rowIndex,
+            colIndex,
+            userId,
+            canView: perm.canView,
+            canEdit: perm.canEdit,
+          }),
+        })
+      )
+    );
     onSave?.();
     onClose();
   };
@@ -121,7 +122,7 @@ export function PermissionModal({
           <p>Loading...</p>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem", marginBottom: "1.5rem" }}>
-            {users.filter((user) => user.id !== session?.user?.id).map((user) => (
+            {users.filter((user) => user.id !== excludeUserId).map((user) => (
               <div key={user.id} style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                 <span style={{ flex: 1 }}>{user.name}</span>
                 <label style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>

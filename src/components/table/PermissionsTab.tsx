@@ -1,10 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { PermissionModal } from "@/components/permissions/PermissionModal";
 
-interface User { id: string; name: string; email: string; }
-interface Permission { id: string; userId: string; rowIndex: number; colIndex: number; canView: boolean; canEdit: boolean; }
+interface Permission { userId: string; rowIndex: number; colIndex: number; canView: boolean; canEdit: boolean; }
 interface TableRow { userId: string; user: { id: string; name: string }; rowIndex: number; data: Record<string, string>; }
 
 interface Props {
@@ -21,36 +20,40 @@ const COLORS = {
   hidden: { bg: "#1a1a1a", text: "#444444" },
 };
 
+const permKey = (rowIndex: number, colIndex: number, userId: string) =>
+  `${rowIndex}-${colIndex}-${userId}`;
+
 export function PermissionsTab({ tableId, columns, managerId, managerName }: Props) {
-  const [users, setUsers] = useState<User[]>([]);
   const [rows, setRows] = useState<TableRow[]>([]);
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [selectedCell, setSelectedCell] = useState<{ rowIndex: number; colIndex: number } | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
 
-  useEffect(() => {
-    fetch(`/api/permissions?tableId=${tableId}`)
-      .then((r) => r.json())
-      .then((data) => {
-        setUsers(data.users);
-        setRows(data.rows);
-        setPermissions(data.permissions);
-      });
+  const loadPermissions = useCallback(async () => {
+    const res = await fetch(`/api/permissions?tableId=${tableId}`);
+    const data = await res.json();
+    setRows(data.rows);
+    setPermissions(data.permissions);
   }, [tableId]);
 
-  const getPermissionStatus = useCallback(
-    (rowIndex: number, colIndex: number, userId: string) => {
-      if (userId === managerId) return "full";
-      const p = permissions.find(
-        (x) => x.rowIndex === rowIndex && x.colIndex === colIndex && x.userId === userId
-      );
-      if (!p) return "hidden";
-      if (p.canEdit) return "edit";
-      if (p.canView) return "view";
-      return "hidden";
-    },
-    [permissions, managerId]
-  );
+  useEffect(() => {
+    loadPermissions();
+  }, [loadPermissions]);
+
+  const permMap = useMemo(() => {
+    const m = new Map<string, Permission>();
+    permissions.forEach((p) => m.set(permKey(p.rowIndex, p.colIndex, p.userId), p));
+    return m;
+  }, [permissions]);
+
+  const getPermissionStatus = (rowIndex: number, colIndex: number, userId: string) => {
+    if (userId === managerId) return "full";
+    const p = permMap.get(permKey(rowIndex, colIndex, userId));
+    if (!p) return "hidden";
+    if (p.canEdit) return "edit";
+    if (p.canView) return "view";
+    return "hidden";
+  };
 
   const handleCellClick = (rowIndex: number, colIndex: number, userId: string) => {
     if (userId === managerId) return;
@@ -61,12 +64,6 @@ export function PermissionsTab({ tableId, columns, managerId, managerName }: Pro
   const handleModalClose = () => {
     setModalOpen(false);
     setSelectedCell(null);
-  };
-
-  const handlePermissionChange = () => {
-    fetch(`/api/permissions?tableId=${tableId}`)
-      .then((r) => r.json())
-      .then((data) => setPermissions(data.permissions));
   };
 
   if (rows.length === 0) return <p>No employee rows yet.</p>;
@@ -84,7 +81,6 @@ export function PermissionsTab({ tableId, columns, managerId, managerName }: Pro
             </tr>
           </thead>
           <tbody>
-            {/* Manager row */}
             <tr style={{ background: "#1a1a1a" }}>
               <td style={{ ...tdStyle, color: "#ffd700", fontWeight: "bold" }}>{managerName} (You)</td>
               {columns.map((col) => (
@@ -93,7 +89,6 @@ export function PermissionsTab({ tableId, columns, managerId, managerName }: Pro
                 </td>
               ))}
             </tr>
-            {/* Employee rows */}
             {rows.map((row) => (
               <tr key={row.userId} style={{ background: "#252525" }}>
                 <td style={{ ...tdStyle, color: "#e0e0e0" }}>{row.user.name}</td>
@@ -133,7 +128,8 @@ export function PermissionsTab({ tableId, columns, managerId, managerName }: Pro
           tableId={tableId}
           rowIndex={selectedCell.rowIndex}
           colIndex={selectedCell.colIndex}
-          onSave={handlePermissionChange}
+          excludeUserId={managerId}
+          onSave={loadPermissions}
         />
       )}
     </div>
